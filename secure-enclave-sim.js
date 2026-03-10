@@ -88,10 +88,12 @@ class SecureEnclave {
    * Real enclaves derive keys from CPU secrets + measurement
    */
   _deriveSealKey() {
-    const salt = crypto.randomBytes(16);
+    // In a real system, the salt is a hardware root secret.
+    // We use a deterministic salt here so the signature persists across restarts.
+    const rootSecret = this.config.measurementSalt || 'hardware-root-secret';
     return crypto.pbkdf2Sync(
       this.measurement,
-      salt,
+      rootSecret,
       100000,
       32,
       'sha256'
@@ -247,16 +249,21 @@ class SecureEnclave {
 
     const sealed = JSON.parse(sealedJson);
 
-    // Decrypt with sealing key
-    const decipher = crypto.createDecipheriv(
-      'aes-256-gcm',
-      this.sealKey,
-      Buffer.from(sealed.iv, 'hex')
-    );
-    decipher.setAuthTag(Buffer.from(sealed.authTag, 'hex'));
+    let decrypted;
+    try {
+      // Decrypt with sealing key
+      const decipher = crypto.createDecipheriv(
+        'aes-256-gcm',
+        this.sealKey,
+        Buffer.from(sealed.iv, 'hex')
+      );
+      decipher.setAuthTag(Buffer.from(sealed.authTag, 'hex'));
 
-    let decrypted = decipher.update(sealed.encrypted, 'hex', 'utf8');
-    decrypted += decipher.final('utf8');
+      decrypted = decipher.update(sealed.encrypted, 'hex', 'utf8');
+      decrypted += decipher.final('utf8');
+    } catch (error) {
+      throw new EnclaveError('Unable to decrypt data: Wrong seal key or measurement mismatch');
+    }
 
     const sealedData = JSON.parse(decrypted);
 

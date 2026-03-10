@@ -1,0 +1,16 @@
+{
+  "name": "js-secure-enclave",
+  "version": "1.0.0",
+  "description": "A simulation of secure enclave concepts in JavaScript",
+  "main": "secure-enclave-sim.js",
+  "scripts": {
+    "start": "node example.js",
+    "test": "jest"
+  },
+  "dependencies": {
+    "redis": "^4.6.10"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
+  }
+}

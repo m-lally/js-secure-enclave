@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Enclave Visualization</title>
+    <style>
+        :root {
+            --bg-color: #0b0d17;
+            --host-bg: #1a1e2d;
+            --enclave-bg: #1e1333;
+            --enclave-glow: #8a2be2;
+            --text-main: #f0f0f5;
+            --text-muted: #a0a6cc;
+            --accent: #00d2ff;
+            --success: #00ff88;
+            --error: #ff3366;
+            --font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --glass-bg: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: var(--font-family);
+            margin: 0;
+            padding: 2rem;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin: 0 0 0.5rem 0;
+            background: linear-gradient(90deg, var(--accent), var(--enclave-glow));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            margin: 0 auto;
+            max-width: 600px;
+            line-height: 1.5;
+        }
+
+        .container {
+            display: flex;
+            gap: 2rem;
+            flex: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* Environments */
+        .environment {
+            flex: 1;
+            border-radius: 16px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            position: relative;
+            background: var(--host-bg);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            transition: all 0.3s ease;
+        }
+
+        .environment.enclave {
+            background: var(--enclave-bg);
+            border-color: rgba(138, 43, 226, 0.3);
+            box-shadow: 0 0 40px rgba(138, 43, 226, 0.15) inset, 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .env-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            border-bottom: 1px solid var(--glass-border);
+            padding-bottom: 1rem;
+        }
+
+        .env-title span.badge {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            background: rgba(255,255,255,0.1);
+        }
+        
+        .environment.enclave .env-title {
+            color: #d4a5ff;
+            border-bottom-color: rgba(138, 43, 226, 0.3);
+        }
+
+        /* Glass Cards for state/data */
+        .card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 1rem;
+            backdrop-filter: blur(10px);
+        }
+
+        .card h3 {
+            margin: 0 0 0.75rem 0;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--accent);
+        }
+
+        .enclave .card h3 {
+            color: #d4a5ff;
+        }
+
+        .data-field {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            margin-bottom: 0.75rem;
+            font-family: monospace;
+            font-size: 0.85rem;
+        }
+
+        .data-field label {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            font-family: var(--font-family);
+        }
+
+        .data-value {
+            background: rgba(0,0,0,0.3);
+            padding: 0.5rem;
+            border-radius: 4px;
+            word-break: break-all;
+            color: var(--success);
+            min-height: 1.2rem;
+            border: 1px solid rgba(0,255,136,0.1);
+        }
+
+        .data-value.empty {
+            color: var(--text-muted);
+            font-style: italic;
+            border-color: transparent;
+        }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            background: rgba(0,0,0,0.2);
+            padding: 1rem;
+            border-radius: 12px;
+            border: 1px dashed var(--glass-border);
+        }
+
+        .control-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        button {
+            background: var(--glass-bg);
+            border: 1px solid var(--accent);
+            color: var(--text-main);
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-family: inherit;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        button:hover {
+            background: rgba(0, 210, 255, 0.1);
+            box-shadow: 0 0 15px rgba(0, 210, 255, 0.3);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            border-color: var(--text-muted);
+            box-shadow: none;
+        }
+
+        button.enclave-btn {
+            border-color: var(--enclave-glow);
+        }
+        button.enclave-btn:hover {
+            background: rgba(138, 43, 226, 0.1);
+            box-shadow: 0 0 15px rgba(138, 43, 226, 0.4);
+        }
+
+        input {
+            background: rgba(0,0,0,0.4);
+            border: 1px solid var(--glass-border);
+            color: var(--text-main);
+            padding: 0.5rem;
+            border-radius: 4px;
+            font-family: inherit;
+            flex: 1;
+            min-width: 150px;
+        }
+        input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        /* Animations and Logs */
+        .log-panel {
+            margin-top: 2rem;
+            background: rgba(0,0,0,0.5);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            height: 200px;
+            overflow-y: auto;
+            padding: 1rem;
+            font-family: monospace;
+            font-size: 0.85rem;
+        }
+
+        .log-entry {
+            margin-bottom: 0.5rem;
+            border-left: 3px solid transparent;
+            padding-left: 0.5rem;
+        }
+
+        .log-entry.host { border-left-color: var(--accent); color: #ccc; }
+        .log-entry.enclave { border-left-color: var(--enclave-glow); color: #eebbff; }
+        .log-entry.system { border-left-color: var(--text-muted); color: var(--text-muted); }
+        .log-entry.success { border-left-color: var(--success); color: var(--success); }
+        .log-entry.error { border-left-color: var(--error); color: var(--error); }
+
+        /* Animated connection / Data passing */
+        .bridge {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            width: 80px;
+            flex-shrink: 0;
+        }
+
+        .line {
+            height: 2px;
+            width: 100%;
+            background: var(--glass-border);
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 0;
+        }
+
+        .packet {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--accent);
+            position: absolute;
+            top: 50%;
+            left: 0;
+            transform: translate(-50%, -50%);
+            opacity: 0;
+            box-shadow: 0 0 10px var(--accent);
+            z-index: 1;
+            transition: left 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .packet.to-enclave {
+            opacity: 1;
+            left: 100%;
+        }
+
+        .packet.to-host {
+            background: var(--enclave-glow);
+            box-shadow: 0 0 10px var(--enclave-glow);
+            left: 100%;
+            opacity: 1;
+        }
+        .packet.to-host.active {
+            left: 0%;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .container {
+                flex-direction: column;
+            }
+            .bridge {
+                width: 100%;
+                height: 80px;
+            }
+            .line {
+                width: 2px;
+                height: 100%;
+                left: 50%;
+                top: 0;
+                transform: translateX(-50%);
+            }
+            .packet {
+                top: 0;
+                left: 50%;
+                transition: top 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            }
+            .packet.to-enclave {
+                top: 100%; left: 50%;
+            }
+            .packet.to-host {
+                top: 100%; left: 50%;
+            }
+            .packet.to-host.active {
+                top: 0%; left: 50%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Secure Enclave Visualizer</h1>
+        <p class="subtitle">Interactive demonstration of Remote Attestation, Sealed Storage, and Secure Computation in an isolated hardware environment.</p>
+    </header>
+
+    <div class="container">
+        <!-- HOST ENVIRONMENT -->
+        <div class="environment host" id="host-env">
+            <h2 class="env-title">🌐 Host OS (Untrusted) <span class="badge">Normal World</span></h2>
+            
+            <div class="controls">
+                <div class="control-group">
+                    <button id="btn-init" onclick="initEnclave()">Initialize Enclave</button>
+                    <button id="btn-destroy" onclick="destroyEnclave()" disabled>Destroy Enclave</button>
+                </div>
+                
+                <div class="control-group" style="margin-top: 1rem;">
+                    <input type="text" id="attest-nonce" placeholder="Nonce (challenge)" value="random_challenge_99">
+                    <button id="btn-attest" onclick="requestAttestation()" disabled>Request Attestation</button>
+                </div>
+                
+                <div class="control-group" style="margin-top: 1rem;">
+                    <input type="text" id="seal-data" placeholder="Secret data to seal">
+                    <button id="btn-seal" onclick="requestSeal()" disabled>Seal Data</button>
+                    <button id="btn-unseal" onclick="requestUnseal()" disabled>Unseal Data</button>
+                </div>
+
+                <div class="control-group" style="margin-top: 1rem;">
+                    <input type="text" id="compute-expr" placeholder="Math expression, e.g., 5 * 5" value="5 * 5">
+                    <button id="btn-compute" onclick="requestCompute()" disabled>Secure Compute</button>
+                </div>
+            </div>
+
+            <div class="card" id="host-storage">
+                <h3>Host Storage (Redis/Disk)</h3>
+                <div class="data-field">
+                    <label>Sealed Blob (Encrypted)</label>
+                    <div class="data-value empty" id="val-storage">No data stored</div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3>Host Memory</h3>
+                <div class="data-field">
+                    <label>Received Quote Signature</label>
+                    <div class="data-value empty" id="val-host-quote">None</div>
+                </div>
+                <div class="data-field">
+                    <label>Result / Unsealed Data</label>
+                    <div class="data-value empty" id="val-host-result">None</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- BRIDGE -->
+        <div class="bridge">
+            <div class="line"></div>
+            <div class="packet" id="data-packet"></div>
+        </div>
+
+        <!-- ENCLAVE ENVIRONMENT -->
+        <div class="environment enclave" id="enclave-env">
+            <h2 class="env-title">🔒 Secure Enclave <span class="badge" style="background: var(--enclave-glow); color: #fff;">Trusted Execution</span></h2>
+            
+            <div class="card">
+                <h3>Enclave Identity</h3>
+                <div class="data-field">
+                    <label>Measurement (Code Hash)</label>
+                    <div class="data-value empty" id="val-measure">Not Initialized</div>
+                </div>
+                <div class="data-field">
+                    <label>Public Key</label>
+                    <div class="data-value empty" id="val-pubkey">Not Initialized</div>
+                </div>
+                <div class="data-field">
+                    <label>Seal Key (Derived)</label>
+                    <div class="data-value empty" id="val-sealkey">Not Initialized</div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3>Protected Memory (Execution)</h3>
+                <div class="data-field">
+                    <label>Active Operation</label>
+                    <div class="data-value empty" id="val-enc-op">Idle</div>
+                </div>
+                <div class="data-field">
+                    <label>Current Plaintext Data</label>
+                    <div class="data-value empty" id="val-enc-data">None</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="log-panel" id="logs">
+        <div class="log-entry system">[System] Visualizer loaded. Waiting to initialize enclave...</div>
+    </div>
+
+    <script>
+        // --- SIMULATION STATE ---
+        let enclaveState = {
+            initialized: false,
+            measurement: null,
+            publicKey: null,
+            privateKey: null,
+            sealKey: null
+        };
+        
+        let hostStorage = {
+            sealedBlob: null
+        };
+
+        // --- UTILS ---
+        const logPanel = document.getElementById('logs');
+        function log(msg, type = 'system') {
+            const el = document.createElement('div');
+            el.className = `log-entry ${type}`;
+            el.innerText = `[${new Date().toLocaleTimeString()}] ${msg}`;
+            logPanel.prepend(el);
+        }
+
+        function generateHash(prefix, length = 64) {
+            const chars = '0123456789abcdef';
+            let hash = prefix ? prefix + '_' : '';
+            for(let i=0; i<length; i++) hash += chars[Math.floor(Math.random()*chars.length)];
+            return hash;
+        }
+
+        function animatePacket(direction, callback) {
+            const packet = document.getElementById('data-packet');
+            packet.className = 'packet'; // reset
+            
+            // Force reflow
+            void packet.offsetWidth;
+            
+            if (direction === 'to-enclave') {
+                packet.classList.add('to-enclave');
+                setTimeout(() => {
+                    packet.className = 'packet'; // reset
+                    if(callback) callback();
+                }, 600);
+            } else {
+                // start at enclave
+                packet.className = 'packet to-host';
+                void packet.offsetWidth;
+                packet.classList.add('active'); // move to host
+                setTimeout(() => {
+                    packet.className = 'packet'; // reset
+                    if(callback) callback();
+                }, 600);
+            }
+        }
+
+        function setVal(id, text, isCode=false) {
+            const el = document.getElementById(id);
+            if (!text) {
+                el.innerText = el.dataset.empty || "None";
+                el.classList.add('empty');
+            } else {
+                el.innerText = isCode ? text.substring(0, 32) + '...' : text;
+                el.classList.remove('empty');
+            }
+        }
+
+        function toggleButtons(initReady) {
+            document.getElementById('btn-init').disabled = initReady;
+            document.getElementById('btn-destroy').disabled = !initReady;
+            document.getElementById('btn-attest').disabled = !initReady;
+            document.getElementById('btn-seal').disabled = !initReady;
+            document.getElementById('btn-unseal').disabled = !initReady;
+            document.getElementById('btn-compute').disabled = !initReady;
+        }
+
+        // --- ACTIONS ---
+
+        function initEnclave() {
+            log('Host requested Enclave Initialization...', 'host');
+            
+            animatePacket('to-enclave', () => {
+                log('Generating Enclave Keys and Measurement...', 'enclave');
+                
+                // Simulate generation
+                enclaveState.initialized = true;
+                enclaveState.measurement = generateHash('mrenclave', 40);
+                enclaveState.publicKey = 'PUB_RSA_' + generateHash('', 20);
+                enclaveState.privateKey = 'PRIV_RSA_' + generateHash('', 20);
+                enclaveState.sealKey = generateHash('seal', 30);
+                
+                setVal('val-measure', enclaveState.measurement);
+                setVal('val-pubkey', enclaveState.publicKey);
+                setVal('val-sealkey', enclaveState.sealKey, true);
+                
+                log(`Enclave initialized. Measurement: ${enclaveState.measurement.substring(0,16)}...`, 'success');
+                toggleButtons(true);
+            });
+        }
+
+        function destroyEnclave() {
+            log('Host requested Enclave destruction...', 'host');
+            enclaveState = { initialized: false };
+            setVal('val-measure', 'Not Initialized');
+            setVal('val-pubkey', 'Not Initialized');
+            setVal('val-sealkey', 'Not Initialized');
+            setVal('val-enc-op', 'Idle');
+            setVal('val-enc-data', 'None');
+            toggleButtons(false);
+            log('Enclave destroyed. Keys purged from memory.', 'system');
+        }
+
+        function requestAttestation() {
+            const nonce = document.getElementById('attest-nonce').value;
+            log(`Host challenging enclave with nonce: ${nonce}`, 'host');
+            
+            animatePacket('to-enclave', () => {
+                setVal('val-enc-op', 'Generating Attestation Quote');
+                setVal('val-enc-data', `Nonce: ${nonce}`);
+                log('Enclave generating signature over Quote...', 'enclave');
+                
+                setTimeout(() => {
+                    const quote = {
+                        measurement: enclaveState.measurement,
+                        nonce: nonce,
+                        pubKey: enclaveState.publicKey
+                    };
+                    const signature = generateHash('sig', 48); // Fake signature
+                    
+                    setVal('val-enc-op', 'Idle');
+                    setVal('val-enc-data', 'None');
+                    
+                    animatePacket('to-host', () => {
+                        setVal('val-host-quote', signature, true);
+                        log(`Quote received. Verifying signature with public key...`, 'host');
+                        
+                        setTimeout(() => {
+                            log(`Quote verification SUCCESS. Enclave measurement is trusted.`, 'success');
+                            setVal('val-host-result', `Trusted Enclave ID: ${quote.measurement.substring(0,8)}`);
+                        }, 500);
+                    });
+                }, 800);
+            });
+        }
+
+        function requestSeal() {
+            const data = document.getElementById('seal-data').value;
+            if(!data) return alert("Enter some data to seal");
+            
+            log(`Host sending plaintext to Enclave to seal...`, 'host');
+            
+            animatePacket('to-enclave', () => {
+                setVal('val-enc-op', 'Sealing (AES-GCM)');
+                setVal('val-enc-data', data);
+                log('Enclave encrypting data using Hardware Seal Key...', 'enclave');
+                
+                setTimeout(() => {
+                    // Simulate encryption bounded to measurement
+                    const encrypted = `ENC[${btoa(data)}]_authTag_${generateHash('', 8)}`;
+                    hostStorage.sealedBlob = {
+                        data: encrypted,
+                        boundMeasurement: enclaveState.measurement
+                    };
+                    
+                    setVal('val-enc-op', 'Idle');
+                    setVal('val-enc-data', 'None');
+                    
+                    animatePacket('to-host', () => {
+                        setVal('val-storage', JSON.stringify(hostStorage.sealedBlob), true);
+                        log('Sealed blob saved to Host Storage.', 'success');
+                    });
+                }, 800);
+            });
+        }
+
+        function requestUnseal() {
+            if(!hostStorage.sealedBlob) {
+                log('No sealed data found in storage!', 'error');
+                return;
+            }
+            
+            log(`Host sending sealed blob to Enclave to unseal...`, 'host');
+            
+            animatePacket('to-enclave', () => {
+                setVal('val-enc-op', 'Unsealing (Decrypt)');
+                setVal('val-enc-data', 'Encrypted Blob...');
+                log('Enclave attempting to decrypt and verify policy...', 'enclave');
+                
+                setTimeout(() => {
+                    // Check policy
+                    if(hostStorage.sealedBlob.boundMeasurement !== enclaveState.measurement) {
+                        log('UNSEAL FAILED! Measurement policy violation. Enclave code changed.', 'error');
+                        setVal('val-enc-op', 'Error');
+                        return;
+                    }
+                    
+                    const decrypted = atob(hostStorage.sealedBlob.data.split(']_')[0].replace('ENC[', ''));
+                    setVal('val-enc-data', `Decrypted: ${decrypted}`);
+                    log('Unsealing successful! Data restored in protected memory.', 'success');
+                    
+                    setTimeout(() => {
+                        setVal('val-enc-op', 'Idle');
+                        setVal('val-enc-data', 'None');
+                        
+                        animatePacket('to-host', () => {
+                            setVal('val-host-result', decrypted);
+                            log('Plaintext returned to host memory.', 'host');
+                        });
+                    }, 800);
+                }, 800);
+            });
+        }
+
+        function requestCompute() {
+            const expr = document.getElementById('compute-expr').value;
+            log(`Host delegating secure computation: ${expr}`, 'host');
+            
+            animatePacket('to-enclave', () => {
+                setVal('val-enc-op', 'Secure Compute');
+                setVal('val-enc-data', `Eval: ${expr}`);
+                log('Enclave executing sandboxed computation...', 'enclave');
+                
+                setTimeout(() => {
+                    try {
+                        // In demo only: evaluate the simple math safely-ish
+                        const result = Function('"use strict";return (' + expr + ')')(); 
+                        setVal('val-enc-data', `Result: ${result}`);
+                        log(`Computation successful: ${result}`, 'success');
+                        
+                        setTimeout(() => {
+                            setVal('val-enc-op', 'Idle');
+                            setVal('val-enc-data', 'None');
+                            
+                            animatePacket('to-host', () => {
+                                setVal('val-host-result', result);
+                                log('Result safely returned to Host.', 'host');
+                            });
+                        }, 800);
+                    } catch(e) {
+                        log(`Computation Error: ${e.message}`, 'error');
+                        setVal('val-enc-op', 'Error');
+                    }
+                }, 1000);
+            });
+        }
+    </script>
+</body>
+</html>
